@@ -1,6 +1,10 @@
+
 const $ = (id) => document.getElementById(id);
 
-// CONEXIÓN CON FIREBASE
+// =====================================
+// 1. CONFIGURACIÓN DE FIREBASE
+// =====================================
+
 const firebaseConfig = {
   apiKey: "AIzaSyCuNSAzWntoR2gunuv_B_8uRpziC0TJiU",
   authDomain: "cuidador-web-12283.firebaseapp.com",
@@ -11,42 +15,289 @@ const firebaseConfig = {
   measurementId: "G-EJ0RH096VT"
 };
 
-const vapidKey = "BHEt5zRCDTnYMss16hDqTz0q3XlnSRMz5scKbx5J1-3je7iXeEAiczn7BgI-9Y3SzcZq9HVvooY6p64MZa_OKDg";
+const vapidKey =
+  "BHEt5zRCDTnYMss16hDqTz0q3XlnSRMz5scKbx5J1-3je7iXeEAiczn7BgI-9Y3SzcZq9HVvooY6p64MZa_OKDg";
 
 firebase.initializeApp(firebaseConfig);
 
-const authReady = firebase.auth().signInAnonymously();
+const auth = firebase.auth();
 const db = firebase.firestore();
-const messaging = firebase.messaging();
 
-const NEEDS = ["Agua","Comida","Pis","Popó","Dolor","Cambiar posición","Ayuda","Otro"];
-const defaults = {profiles:["Miguel"], caregivers:[], history:[], selected:"Miguel"};
+const authReady = auth.signInAnonymously();
+
+let messaging = null;
+let swRegistration = null;
+
+// =====================================
+// 2. DATOS DE LA APLICACIÓN
+// =====================================
+
+const NEEDS = [
+  "Agua",
+  "Comida",
+  "Pis",
+  "Popó",
+  "Dolor",
+  "Cambiar posición",
+  "Ayuda",
+  "Otro"
+];
+
+const defaults = {
+  profiles: ["Miguel"],
+  caregivers: [],
+  history: [],
+  selected: "Miguel"
+};
+
 let data = load();
 
-function load(){try{return {...defaults,...JSON.parse(localStorage.getItem("cuidador-data")||"{}")}}catch{return {...defaults}}}
-function save(){localStorage.setItem("cuidador-data",JSON.stringify(data));render()}
-function escapeHtml(s){return String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
+function load() {
+  try {
+    const saved = JSON.parse(
+      localStorage.getItem("cuidador-data") || "{}"
+    );
 
-function render(){
-  $("profileSelect").innerHTML=data.profiles.map(p=>`<option ${p===data.selected?"selected":""}>${escapeHtml(p)}</option>`).join("");
-  $("profilesList").innerHTML=data.profiles.map(p=>`<li><span>${escapeHtml(p)}</span>${data.profiles.length>1?`<button data-remove-profile="${escapeHtml(p)}">Quitar</button>`:""}</li>`).join("");
-  $("caregiversList").innerHTML=data.caregivers.map((c,i)=>`<li><span>${escapeHtml(c.name)} · ${escapeHtml(c.phone)}</span><button data-remove-caregiver="${i}">Quitar</button></li>`).join("")||"<li>Todavía no hay familiares agregados.</li>";
-  $("historyList").innerHTML=data.history.slice(0,8).map(h=>`<li><strong>${escapeHtml(h.person)} necesita: ${escapeHtml(h.need)}</strong><small>${new Date(h.time).toLocaleString("es-AR")}</small></li>`).join("")||"<li>Aún no hay pedidos.</li>";
+    return {
+      ...defaults,
+      ...saved,
+      profiles: Array.isArray(saved.profiles)
+        ? saved.profiles
+        : defaults.profiles,
+      caregivers: Array.isArray(saved.caregivers)
+        ? saved.caregivers
+        : [],
+      history: Array.isArray(saved.history)
+        ? saved.history
+        : []
+    };
+  } catch (error) {
+    console.error("Error al cargar datos:", error);
+    return { ...defaults };
+  }
 }
-function beep(){
-  try{const Ctx=window.AudioContext||window.webkitAudioContext;if(!Ctx)return;const ctx=new Ctx();const osc=ctx.createOscillator();const gain=ctx.createGain();osc.type="sine";osc.frequency.value=880;gain.gain.setValueAtTime(.001,ctx.currentTime);gain.gain.exponentialRampToValueAtTime(.18,ctx.currentTime+.02);gain.gain.exponentialRampToValueAtTime(.001,ctx.currentTime+.28);osc.connect(gain);gain.connect(ctx.destination);osc.start();osc.stop(ctx.currentTime+.3);osc.onended=()=>ctx.close()}catch(e){}
+
+function save() {
+  localStorage.setItem(
+    "cuidador-data",
+    JSON.stringify(data)
+  );
+
+  render();
 }
+
+// =====================================
+// 3. SEGURIDAD DE TEXTO
+// =====================================
+
+function escapeHtml(value) {
+  return String(value).replace(/[&<>"']/g, char => ({
+    "&": "&amp;",
+    "<": "&lt;",
+    ">": "&gt;",
+    '"': "&quot;",
+    "'": "&#39;"
+  })[char]);
+}
+
+// =====================================
+// 4. MOSTRAR INFORMACIÓN
+// =====================================
+
+function render() {
+  if ($("profileSelect")) {
+    $("profileSelect").innerHTML =
+      data.profiles.map(person => `
+        <option value="${escapeHtml(person)}"
+          ${person === data.selected ? "selected" : ""}>
+          ${escapeHtml(person)}
+        </option>
+      `).join("");
+  }
+
+  if ($("profilesList")) {
+    $("profilesList").innerHTML =
+      data.profiles.map(person => `
+        <li>
+          <span>${escapeHtml(person)}</span>
+          ${data.profiles.length > 1
+            ? `<button type="button"
+                data-remove-profile="${escapeHtml(person)}">
+                Quitar
+              </button>`
+            : ""}
+        </li>
+      `).join("");
+  }
+
+  if ($("caregiversList")) {
+    $("caregiversList").innerHTML =
+      data.caregivers.map((caregiver, index) => `
+        <li>
+          <span>
+            ${escapeHtml(caregiver.name)}
+            · ${escapeHtml(caregiver.phone)}
+          </span>
+          <button type="button"
+            data-remove-caregiver="${index}">
+            Quitar
+          </button>
+        </li>
+      `).join("") ||
+      "<li>Todavía no hay familiares agregados.</li>";
+  }
+
+  if ($("historyList")) {
+    $("historyList").innerHTML =
+      data.history.slice(0, 8).map(item => `
+        <li>
+          <strong>
+            ${escapeHtml(item.person)}
+            necesita: ${escapeHtml(item.need)}
+          </strong>
+          <small>
+            ${new Date(item.time).toLocaleString("es-AR")}
+          </small>
+        </li>
+      `).join("") ||
+      "<li>Aún no hay pedidos.</li>";
+  }
+}
+
+// =====================================
+// 5. SONIDO Y VIBRACIÓN
+// =====================================
+
+function beep() {
+  try {
+    const AudioContext =
+      window.AudioContext || window.webkitAudioContext;
+
+    if (!AudioContext) return;
+
+    const context = new AudioContext();
+    const oscillator = context.createOscillator();
+    const gain = context.createGain();
+
+    oscillator.type = "sine";
+    oscillator.frequency.value = 880;
+
+    gain.gain.setValueAtTime(0.001, context.currentTime);
+    gain.gain.exponentialRampToValueAtTime(
+      0.18,
+      context.currentTime + 0.02
+    );
+    gain.gain.exponentialRampToValueAtTime(
+      0.001,
+      context.currentTime + 0.28
+    );
+
+    oscillator.connect(gain);
+    gain.connect(context.destination);
+
+    oscillator.start();
+    oscillator.stop(context.currentTime + 0.3);
+
+    oscillator.onended = () => context.close();
+
+  } catch (error) {
+    console.error("Error de sonido:", error);
+  }
+}
+
+// =====================================
+// 6. NOTIFICACIÓN LOCAL
+// =====================================
+
+function sendLocalNotification(person, need) {
+  if (
+    "Notification" in window &&
+    Notification.permission === "granted"
+  ) {
+    try {
+      new Notification(`${person}: ${need}`, {
+        body: `${person} necesita ${need.toLowerCase()}.`
+      });
+    } catch (error) {
+      console.error("Notificación local:", error);
+    }
+  }
+}
+
+// =====================================
+// 7. ENVIAR SOLICITUD A FIREBASE
+// =====================================
+
+async function request(need) {
+  try {
+    await authReady;
+
+    const person = data.selected || "Persona";
+
+    if (navigator.vibrate) {
+      navigator.vibrate([180, 70, 180]);
+    }
+
+    beep();
+
+    const item = {
+      person: person,
+      need: need,
+      time: new Date().toISOString()
+    };
+
+    data.history.unshift(item);
+    data.history = data.history.slice(0, 50);
+
+    save();
+
+    if ($("status")) {
+      $("status").textContent =
+        `${person} necesita ${need.toLowerCase()}.`;
+    }
+
+    sendLocalNotification(person, need);
+
+    await db.collection("Solicitudes").add({
+      Persona: person,
+      Tipo: need,
+      Estado: "Pendiente",
+      atendidoPor: "",
+      Fecha: firebase.firestore.FieldValue.serverTimestamp()
+    });
+
+    if ($("status")) {
+      $("status").textContent =
+        "Solicitud enviada correctamente.";
+    }
+
+  } catch (error) {
+    console.error("Error al enviar solicitud:", error);
+
+    if ($("status")) {
+      $("status").textContent =
+        "Error al enviar la solicitud: " + error.message;
+    }
+  }
+}
+
+// =====================================
+// 8. NOTIFICACIONES PUSH
+// =====================================
 
 async function askNotification() {
   try {
-    if (!("Notification" in window) ||
-        !("serviceWorker" in navigator)) {
+    if (
+      !("Notification" in window) ||
+      !("serviceWorker" in navigator)
+    ) {
       $("permissionStatus").textContent =
         "Este navegador no admite notificaciones push.";
       return;
     }
 
-    const permission = await Notification.requestPermission();
+    const permission =
+      await Notification.requestPermission();
 
     if (permission !== "granted") {
       $("permissionStatus").textContent =
@@ -59,18 +310,32 @@ async function askNotification() {
 
     await authReady;
 
-    const registration = await navigator.serviceWorker.ready;
+    const supported =
+      await firebase.messaging.isSupported();
+
+    if (!supported) {
+      throw new Error(
+        "Este navegador no admite Firebase Messaging."
+      );
+    }
+
+    messaging = firebase.messaging();
+
+    if (!swRegistration) {
+      swRegistration =
+        await navigator.serviceWorker.register("./sw.js");
+    }
 
     const token = await messaging.getToken({
       vapidKey: vapidKey,
-      serviceWorkerRegistration: registration
+      serviceWorkerRegistration: swRegistration
     });
 
     if (!token) {
       throw new Error("Firebase no generó un token.");
     }
 
-    const uid = firebase.auth().currentUser.uid;
+    const uid = auth.currentUser.uid;
 
     await db.collection("DispositivosPendientes")
       .doc(uid)
@@ -82,45 +347,165 @@ async function askNotification() {
     $("permissionStatus").textContent =
       "Dispositivo registrado. Pendiente de autorización.";
 
-    console.log("Dispositivo registrado correctamente.");
-
   } catch (error) {
-    console.error("Error al registrar dispositivo:", error);
-    $("permissionStatus").textContent =
-      "Error al registrar el dispositivo: " + error.message;
+    console.error("Error de notificaciones:", error);
+
+    if ($("permissionStatus")) {
+      $("permissionStatus").textContent =
+        "Error: " + error.message;
+    }
   }
 }
-  const person=data.selected||"Persona";
-  if(navigator.vibrate)navigator.vibrate([180,70,180]);
-  beep();
-  const item={person,need,time:new Date().toISOString()};
-  data.history.unshift(item);data.history=data.history.slice(0,50);save();
-  $("status").textContent=`Aviso local: ${person} necesita ${need.toLowerCase()}.`;
-  sendLocalNotification(person,need);
-db.collection("Solicitudes").add({
-  Persona: person,
-  Tipo: need,
-  Estado: "Pendiente",
-  atendidoPor: "",
-  Fecha: firebase.firestore.FieldValue.serverTimestamp()
-})
-.then(() => {
-  $("status").textContent = "Solicitud enviada correctamente.";
-})
-.catch((error) => {
-  console.error("Error Firebase:", error);
-  $("status").textContent = "Error al enviar la solicitud.";
-});
+
+// =====================================
+// 9. CAMBIAR DE PANTALLA
+// =====================================
+
+function showSettings() {
+  $("settingsView")?.classList.remove("hidden");
+  $("homeView")?.classList.add("hidden");
 }
-document.querySelectorAll(".need").forEach(b=>b.addEventListener("click",()=>request(b.dataset.need)));
-$("profileSelect").addEventListener("change",e=>{data.selected=e.target.value;save()});
-$("addProfileBtn").addEventListener("click",()=>{$("settingsView").classList.remove("hidden");$("homeView").classList.add("hidden");$("profileName").focus()});
-$("settingsBtn").addEventListener("click",()=>{$("settingsView").classList.remove("hidden");$("homeView").classList.add("hidden")});
-$("backBtn").addEventListener("click",()=>{$("settingsView").classList.add("hidden");$("homeView").classList.remove("hidden")});
-$("profileForm").addEventListener("submit",e=>{e.preventDefault();const n=$("profileName").value.trim();if(n&&!data.profiles.includes(n)){data.profiles.push(n);data.selected=n;save();$("profileName").value=""}});
-$("caregiverForm").addEventListener("submit",e=>{e.preventDefault();const name=$("caregiverName").value.trim(),phone=$("caregiverPhone").value.trim();if(name&&phone){data.caregivers.push({name,phone});save();$("caregiverName").value="";$("caregiverPhone").value=""}});
-$("profilesList").addEventListener("click",e=>{const p=e.target.dataset.removeProfile;if(p){data.profiles=data.profiles.filter(x=>x!==p);if(data.selected===p)data.selected=data.profiles[0];save()}});
-$("caregiversList").addEventListener("click",e=>{const i=e.target.dataset.removeCaregiver;if(i!==undefined){data.caregivers.splice(Number(i),1);save()}});
-$("notifyPermissionBtn").addEventListener("click",askNotification);
-if("serviceWorker" in navigator && location.protocol!=="file:"){navigator.serviceWorker.register("./sw.js").catch(()=>{})}
-render();
+
+function showHome() {
+  $("settingsView")?.classList.add("hidden");
+  $("homeView")?.classList.remove("hidden");
+}
+
+// =====================================
+// 10. ACTIVAR BOTONES Y FORMULARIOS
+// =====================================
+
+function initializeApp() {
+
+  // Botones de necesidades
+  document.querySelectorAll(".need").forEach(button => {
+    button.addEventListener("click", () => {
+      request(button.dataset.need);
+    });
+  });
+
+  // Seleccionar persona
+  $("profileSelect")?.addEventListener("change", event => {
+    data.selected = event.target.value;
+    save();
+  });
+
+  // Abrir configuración
+  $("addProfileBtn")?.addEventListener("click", showSettings);
+  $("settingsBtn")?.addEventListener("click", showSettings);
+
+  // Volver al inicio
+  $("backBtn")?.addEventListener("click", showHome);
+
+  // Agregar persona
+  $("profileForm")?.addEventListener("submit", event => {
+    event.preventDefault();
+
+    const name = $("profileName").value.trim();
+
+    if (!name) return;
+
+    if (data.profiles.includes(name)) {
+      alert("Esa persona ya está registrada.");
+      return;
+    }
+
+    data.profiles.push(name);
+    data.selected = name;
+
+    save();
+
+    $("profileName").value = "";
+  });
+
+  // Agregar cuidador
+  $("caregiverForm")?.addEventListener("submit", event => {
+    event.preventDefault();
+
+    const name = $("caregiverName").value.trim();
+    const phone = $("caregiverPhone").value.trim();
+
+    if (!name || !phone) {
+      alert("Completá el nombre y el teléfono.");
+      return;
+    }
+
+    data.caregivers.push({
+      name: name,
+      phone: phone
+    });
+
+    save();
+
+    $("caregiverName").value = "";
+    $("caregiverPhone").value = "";
+  });
+
+  // Eliminar persona
+  $("profilesList")?.addEventListener("click", event => {
+    const person =
+      event.target.dataset.removeProfile;
+
+    if (!person) return;
+
+    data.profiles =
+      data.profiles.filter(item => item !== person);
+
+    if (data.selected === person) {
+      data.selected = data.profiles[0];
+    }
+
+    save();
+  });
+
+  // Eliminar cuidador
+  $("caregiversList")?.addEventListener("click", event => {
+    const index =
+      event.target.dataset.removeCaregiver;
+
+    if (index === undefined) return;
+
+    data.caregivers.splice(Number(index), 1);
+
+    save();
+  });
+
+  // Permiso de notificaciones
+  $("notifyPermissionBtn")?.addEventListener(
+    "click",
+    askNotification
+  );
+
+  // Registrar Service Worker
+  if ("serviceWorker" in navigator) {
+    navigator.serviceWorker.register("./sw.js")
+      .then(registration => {
+        swRegistration = registration;
+        console.log("Service Worker registrado.");
+      })
+      .catch(error => {
+        console.error(
+          "Error al registrar Service Worker:",
+          error
+        );
+      });
+  }
+
+  render();
+
+  console.log("CUIDADOR iniciado correctamente.");
+}
+
+// =====================================
+// 11. INICIAR APLICACIÓN
+// =====================================
+
+if (document.readyState === "loading") {
+  document.addEventListener(
+    "DOMContentLoaded",
+    initializeApp
+  );
+} else {
+  initializeApp();
+}
+
