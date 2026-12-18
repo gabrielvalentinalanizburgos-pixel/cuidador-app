@@ -11,6 +11,8 @@ const firebaseConfig = {
 };
 
 firebase.initializeApp(firebaseConfig);
+
+const authReady = firebase.auth().signInAnonymously();
 const db = firebase.firestore();
 const NEEDS = ["Agua","Comida","Pis","Popó","Dolor","Cambiar posición","Ayuda","Otro"];
 const defaults = {profiles:["Miguel"], caregivers:[], history:[], selected:"Miguel"};
@@ -38,7 +40,14 @@ function sendLocalNotification(person,need){
     try{new Notification(`${person}: ${need}`,{body:`${person} necesita ${need.toLowerCase()}.`,tag:"cuidador-request"})}catch(e){}
   }
 }
-function request(need){
+async function request(need) {
+  try {
+    await authReady;
+  } catch (error) {
+    console.error("Error de autenticación:", error);
+    $("status").textContent = "No se pudo conectar con Firebase.";
+    return;
+  }
   const person=data.selected||"Persona";
   if(navigator.vibrate)navigator.vibrate([180,70,180]);
   beep();
