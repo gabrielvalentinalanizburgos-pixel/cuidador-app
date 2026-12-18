@@ -13,6 +13,9 @@ firebase.initializeApp(firebaseConfig);
 
 const authReady = firebase.auth().signInAnonymously();
 const db = firebase.firestore();
+const messaging = firebase.messaging();
+
+const vapidKey = "BHEt5zRCDTnYMss16hDqTz0q3XlnSRMz5scKbx5J1-3je7iXeEAiczn7BgI-9Y3SzcZq9HVvooY6p64MZa_OKDg";
 const NEEDS = ["Agua","Comida","Pis","Popó","Dolor","Cambiar posición","Ayuda","Otro"];
 const defaults = {profiles:["Miguel"], caregivers:[], history:[], selected:"Miguel"};
 let data = load();
@@ -30,23 +33,60 @@ function render(){
 function beep(){
   try{const Ctx=window.AudioContext||window.webkitAudioContext;if(!Ctx)return;const ctx=new Ctx();const osc=ctx.createOscillator();const gain=ctx.createGain();osc.type="sine";osc.frequency.value=880;gain.gain.setValueAtTime(.001,ctx.currentTime);gain.gain.exponentialRampToValueAtTime(.18,ctx.currentTime+.02);gain.gain.exponentialRampToValueAtTime(.001,ctx.currentTime+.28);osc.connect(gain);gain.connect(ctx.destination);osc.start();osc.stop(ctx.currentTime+.3);osc.onended=()=>ctx.close()}catch(e){}
 }
-async function askNotification(){
-  if(!("Notification" in window)){$("permissionStatus").textContent="Este navegador no admite notificaciones.";return}
-  const p=await Notification.requestPermission();$("permissionStatus").textContent=p==="granted"?"Notificaciones permitidas en este dispositivo.":"No se concedió permiso para notificaciones.";
-}
-function sendLocalNotification(person,need){
-  if("Notification" in window && Notification.permission==="granted"){
-    try{new Notification(`${person}: ${need}`,{body:`${person} necesita ${need.toLowerCase()}.`,tag:"cuidador-request"})}catch(e){}
-  }
-}
-async function request(need) {
+
+async function askNotification() {
   try {
+    if (!("Notification" in window) ||
+        !("serviceWorker" in navigator)) {
+      $("permissionStatus").textContent =
+        "Este navegador no admite notificaciones push.";
+      return;
+    }
+
+    const permission = await Notification.requestPermission();
+
+    if (permission !== "granted") {
+      $("permissionStatus").textContent =
+        "No se concedió permiso para notificaciones.";
+      return;
+    }
+
+    $("permissionStatus").textContent =
+      "Conectando dispositivo...";
+
     await authReady;
+
+    const registration = await navigator.serviceWorker.ready;
+
+    const token = await messaging.getToken({
+      vapidKey: vapidKey,
+      serviceWorkerRegistration: registration
+    });
+
+    if (!token) {
+      throw new Error("Firebase no generó un token.");
+    }
+
+    const uid = firebase.auth().currentUser.uid;
+
+    await db.collection("DispositivosPendientes")
+      .doc(uid)
+      .set({
+        token: token,
+        creado: firebase.firestore.FieldValue.serverTimestamp()
+      });
+
+    $("permissionStatus").textContent =
+      "Dispositivo registrado. Pendiente de autorización.";
+
+    console.log("Dispositivo registrado correctamente.");
+
   } catch (error) {
-    console.error("Error de autenticación:", error);
-    $("status").textContent = "No se pudo conectar con Firebase.";
-    return;
+    console.error("Error al registrar dispositivo:", error);
+    $("permissionStatus").textContent =
+      "Error al registrar el dispositivo: " + error.message;
   }
+}
   const person=data.selected||"Persona";
   if(navigator.vibrate)navigator.vibrate([180,70,180]);
   beep();
