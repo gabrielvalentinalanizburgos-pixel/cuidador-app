@@ -1,6 +1,8 @@
 const $ = (id) => document.getElementById(id);
+
 // CONEXIÓN CON FIREBASE
-const vapidKey = "BHEt5zRCDTnYMss16hDqTz0q3XlnSRMz5scKbx5J1-3je7iXeEAiczn7BgI-9Y3SzcZq9HVvooY6p64MZa_OKDg";
+const firebaseConfig = {
+  apiKey: "AIzaSyCuNSAzWntoR2gunuv_B_8uRpziC0TJiU",
   authDomain: "cuidador-web-12283.firebaseapp.com",
   projectId: "cuidador-web-12283",
   storageBucket: "cuidador-web-12283.firebasestorage.app",
@@ -9,13 +11,14 @@ const vapidKey = "BHEt5zRCDTnYMss16hDqTz0q3XlnSRMz5scKbx5J1-3je7iXeEAiczn7BgI-9Y
   measurementId: "G-EJ0RH096VT"
 };
 
+const vapidKey = "BHEt5zRCDTnYMss16hDqTz0q3XlnSRMz5scKbx5J1-3je7iXeEAiczn7BgI-9Y3SzcZq9HVvooY6p64MZa_OKDg";
+
 firebase.initializeApp(firebaseConfig);
 
 const authReady = firebase.auth().signInAnonymously();
 const db = firebase.firestore();
 const messaging = firebase.messaging();
 
-const vapidKey = "BHEt5zRCDTnYMss16hDqTz0q3XlnSRMz5scKbx5J1-3je7iXeEAiczn7BgI-9Y3SzcZq9HVvooY6p64MZa_OKDg";
 const NEEDS = ["Agua","Comida","Pis","Popó","Dolor","Cambiar posición","Ayuda","Otro"];
 const defaults = {profiles:["Miguel"], caregivers:[], history:[], selected:"Miguel"};
 let data = load();
