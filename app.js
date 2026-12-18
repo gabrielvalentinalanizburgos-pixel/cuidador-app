@@ -1,4 +1,17 @@
 const $ = (id) => document.getElementById(id);
+// CONEXIÓN CON FIREBASE
+const firebaseConfig = {
+  apiKey: "AIzaSyCuNSAzWntoR2gunuv_B_8uRpziC0T0JiU",
+  authDomain: "cuidador-web-12283.firebaseapp.com",
+  projectId: "cuidador-web-12283",
+  storageBucket: "cuidador-web-12283.firebasestorage.app",
+  messagingSenderId: "144616691075",
+  appId: "1:144616691075:web:a8df3c85f693ff541092b6",
+  measurementId: "G-EJ0RH096VT"
+};
+
+firebase.initializeApp(firebaseConfig);
+const db = firebase.firestore();
 const NEEDS = ["Agua","Comida","Pis","Popó","Dolor","Cambiar posición","Ayuda","Otro"];
 const defaults = {profiles:["Miguel"], caregivers:[], history:[], selected:"Miguel"};
 let data = load();
