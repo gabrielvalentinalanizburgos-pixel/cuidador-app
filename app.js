@@ -46,7 +46,20 @@ function request(need){
   data.history.unshift(item);data.history=data.history.slice(0,50);save();
   $("status").textContent=`Aviso local: ${person} necesita ${need.toLowerCase()}.`;
   sendLocalNotification(person,need);
-  // TODO: enviar la solicitud a Firebase para sincronizar otros dispositivos.
+db.collection("Solicitudes").add({
+  Persona: person,
+  Tipo: need,
+  Estado: "Pendiente",
+  atendidoPor: "",
+  Fecha: firebase.firestore.FieldValue.serverTimestamp()
+})
+.then(() => {
+  $("status").textContent = "Solicitud enviada correctamente.";
+})
+.catch((error) => {
+  console.error("Error Firebase:", error);
+  $("status").textContent = "Error al enviar la solicitud.";
+});
 }
 document.querySelectorAll(".need").forEach(b=>b.addEventListener("click",()=>request(b.dataset.need)));
 $("profileSelect").addEventListener("change",e=>{data.selected=e.target.value;save()});
