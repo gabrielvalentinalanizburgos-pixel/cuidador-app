@@ -1,0 +1,11 @@
+{
+  "name": "CUIDADOR",
+  "short_name": "Cuidador",
+  "description": "Aplicación de comunicación y asistencia familiar",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#f4f7f5",
+  "theme_color": "#147d52",
+  "icons": []
+}

@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#147d52">
+  <meta name="description" content="CUIDADOR: comunicación sencilla para pedir ayuda.">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="stylesheet" href="styles.css">
+  <title>CUIDADOR</title>
+</head>
+<body>
+  <header class="top">
+    <div>
+      <div class="brand">CUIDADOR</div>
+      <div class="sub">Comunicación y asistencia familiar</div>
+    </div>
+    <button id="settingsBtn" class="small secondary" type="button">⚙ Configurar</button>
+  </header>
+
+  <main>
+    <section class="profilebar">
+      <label for="profileSelect">Persona</label>
+      <select id="profileSelect" aria-label="Elegir persona"></select>
+      <button id="addProfileBtn" class="small" type="button">+ Agregar</button>
+    </section>
+
+    <section id="homeView">
+      <h1>¿QUÉ NECESITÁS?</h1>
+      <p class="hint">Tocá una opción. El celular vibrará y sonará.</p>
+      <div id="needsGrid" class="grid">
+        <button class="need" data-need="Agua"><span>💧</span><b>AGUA</b></button>
+        <button class="need" data-need="Comida"><span>🍽️</span><b>COMIDA</b></button>
+        <button class="need" data-need="Pis"><span>🚽</span><b>PIS</b></button>
+        <button class="need" data-need="Popó"><span>💩</span><b>POPÓ</b></button>
+        <button class="need" data-need="Dolor"><span>🩹</span><b>DOLOR</b></button>
+        <button class="need" data-need="Cambiar posición"><span>🛏️</span><b>MOVERME</b></button>
+        <button class="need" data-need="Ayuda"><span>🆘</span><b>AYUDA</b></button>
+        <button class="need" data-need="Otro"><span>❤️</span><b>OTRO</b></button>
+      </div>
+      <p id="status" class="status" role="status" aria-live="polite">Listo para usar</p>
+    </section>
+
+    <section id="settingsView" class="panel hidden">
+      <div class="panelhead">
+        <h2>Configuración</h2>
+        <button id="backBtn" class="small secondary" type="button">Volver</button>
+      </div>
+      <h3>Personas asistidas</h3>
+      <form id="profileForm" class="inlineform">
+        <input id="profileName" placeholder="Nombre (ej. Miguel)" maxlength="35" required>
+        <button type="submit">Agregar persona</button>
+      </form>
+      <ul id="profilesList" class="plainlist"></ul>
+      <hr>
+      <h3>Familiares que recibirán avisos</h3>
+      <p class="hint">En esta versión inicial se guardan como contactos de referencia. La conexión real entre celulares y WhatsApp se configura en el servidor.</p>
+      <form id="caregiverForm" class="stackform">
+        <input id="caregiverName" placeholder="Nombre del familiar" maxlength="35" required>
+        <input id="caregiverPhone" placeholder="WhatsApp con código de país (ej. +549264...)" inputmode="tel" required>
+        <button type="submit">Agregar familiar</button>
+      </form>
+      <ul id="caregiversList" class="plainlist"></ul>
+      <hr>
+      <button id="notifyPermissionBtn" class="wide secondary" type="button">Activar notificaciones en este dispositivo</button>
+      <p id="permissionStatus" class="hint"></p>
+      <p class="tiny">Los datos de esta maqueta quedan guardados solamente en este navegador. Todavía no se comparten con otros teléfonos.</p>
+    </section>
+
+    <section class="panel">
+      <h2>Últimos pedidos</h2>
+      <ul id="historyList" class="history"></ul>
+    </section>
+  </main>
+  <footer>Una herramienta de apoyo. No reemplaza la atención médica ni los servicios de emergencia.</footer>
+  <script src="app.js"></script>
+</body>
+</html>
